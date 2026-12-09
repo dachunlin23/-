@@ -69,6 +69,7 @@ select{padding:10px;border:2px solid #d9cfa5;border-radius:14px;font-size:15px;b
 #icard{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;width:min(300px,92%);background:#fffdf2;border-radius:16px;padding:10px 14px;box-shadow:0 6px 18px #0003;font-size:13px;display:none}
 #icard.on{display:block}#icard ul{margin:6px 0 0;padding-left:18px}#icard li{margin:2px 0}
 @media(max-width:560px){.isl{width:47%}}
+.c.half{outline-style:dashed !important}
 .c.sel{box-shadow:0 0 0 3px #4a90d9}
 </style></head><body><div class="w">
 <h1>🏝️ 小島放假行事曆</h1>
@@ -84,7 +85,7 @@ select{padding:10px;border:2px solid #d9cfa5;border-radius:14px;font-size:15px;b
 </div>
 <script>
 // ===== 設定 =====
-const API_URL = "https://script.google.com/macros/s/AKfycbwyOPHjrxdYOg16vAdGsgtaCJWa3TF_mnNQlOeHlWRErONKlpGWsChW0oG5G06LGag/exec"; // 貼上 Google Apps Script 網頁應用程式網址；留空＝本機試玩模式
+const API_URL = ""; // 貼上 Google Apps Script 網頁應用程式網址；留空＝本機試玩模式
 const HOL = {   // 國定假日（週末不用填，系統自動算）
   "2026-01-01":"開國紀念日",
   "2026-02-16":"除夕","2026-02-17":"春節初一","2026-02-18":"春節初二","2026-02-19":"春節初三","2026-02-20":"小年夜補假",
@@ -153,12 +154,12 @@ try{my=JSON.parse(localStorage.getItem("islandMe"))}catch(e){}
 if(my)pick=my.avatar;
 let modeTxt="";
 async function load(){try{people=API_URL?(await (await fetch(API_URL,{cache:"no-store"})).json()).people:JSON.parse(localStorage.getItem("islandAll")||"[]");modeTxt=API_URL?"☁️ 已連線試算表・目前 "+people.length+" 人登島":"💾 本機試玩模式：資料只存在這個瀏覽器，不會同步給別人（請設定 API_URL）"}catch(e){modeTxt="⚠️ 連不上試算表，請檢查 API_URL 與部署權限"}
- if(my){const s=people.find(p=>p.id==my.id);if(s){if(!pending){my.leaves=s.leaves;my.dest=s.dest||my.dest;my.biz=s.biz||my.biz;my.early=s.early||my.early}}else if(API_URL&&!/^⚠️/.test(modeTxt))modeTxt+="　⚠️ 這台裝置的你還沒寫進試算表：已在別台註冊過的，請按「換角色／改名」選你的名字接續；沒註冊過的按「確定」補存"}render()}
+ if(my){const s=people.find(p=>p.id==my.id);if(s){if(!pending){my.leaves=s.leaves;my.dest=s.dest||my.dest;my.biz=s.biz||my.biz;my.early=s.early||my.early;my.part=s.part||my.part}}else if(API_URL&&!/^⚠️/.test(modeTxt))modeTxt+="　⚠️ 這台裝置的你還沒寫進試算表：已在別台註冊過的，請按「換角色／改名」選你的名字接續；沒註冊過的按「確定」補存"}render()}
 let tm,pending=0;function save(){pending=1;clearTimeout(tm);tm=setTimeout(async()=>{
  const i=people.findIndex(p=>p.id==my.id);i<0?people.push(my):people[i]=my;
  localStorage.setItem("islandMe",JSON.stringify(my));
  try{API_URL?await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(my)}):localStorage.setItem("islandAll",JSON.stringify(people))}catch(e){alert("儲存失敗，請稍後再試")}pending=0},400)}
-const isOff=(p,d)=>{const w=d.getDay(),k=ds(d);return w==0||w==6?"週末":HOL[k]?HOL[k]:(p.leaves||[]).includes(k)?"休假":null};
+const isOff=(p,d)=>{const w=d.getDay(),k=ds(d);return w==0||w==6?"週末":HOL[k]?HOL[k]:(p.leaves||[]).includes(k)&&!(p.part||{})[k]?"休假":null};
 const fmtLeft=ms=>{const m=Math.floor(ms/6e4),d=Math.floor(m/1440),h=Math.floor(m%1440/60);return d>0?d+" 天 "+h+" 小時":h>0?h+" 小時 "+(m%60)+" 分":(m%60)+" 分鐘"};
 // 下班時間 18:00：假期前一天 18:00 起就算放假
 const offAt=(p,d)=>{const e=((p&&p.early)||{})[ds(d)]||"18:00",[h,m]=e.split(":"),x=new Date(d);x.setHours(+h,+m,0,0);return x};
@@ -229,11 +230,12 @@ function draw3d(t){const x=V.x,W=V.W,H=V.H;if(!V.drag&&t-V.last>3500)V.ay+=.0015
 function mount3d(){const m=VM,nm={isle:"🏝️ 島嶼",flat:"🏘️ 平面","3d":"🧊 3D"};$("#vil").style.display=m=="flat"?"":"none";$("#v3").style.display=m=="3d"?"block":"none";$("#isle").style.display=m=="isle"?"block":"none";V.on=m=="3d";if(m=="3d")build3d();if(m=="isle")buildIsle();
  $("#v3t").textContent=nm[m];$("#v3t").onclick=()=>{VM=VM=="isle"?"flat":VM=="flat"?"3d":"isle";localStorage.setItem("vmode",VM);mount3d()}}
 // ===== 島嶼（每人一座插畫風浮島，不用 3D）=====
+const TS=[];for(let m=420;m<=1260;m+=30)TS.push(String(m/60|0).padStart(2,"0")+":"+(m%60?"30":"00"));
 const tw=t=>[...t].reduce((a,c)=>a+(c.charCodeAt(0)>255?10.5:5.8),0);
 const planList=p=>{const t=new Date();t.setHours(0,0,0,0);const lv=p.leaves||[],bz=p.biz||[],dd=p.dest||{},ea=p.early||{},out=[],f=x=>(x.getMonth()+1)+"/"+x.getDate();
- for(let i=0;i<=30&&out.length<6;i++){const d=new Date(t);d.setDate(t.getDate()+i);const k=ds(d),ty=bz.includes(k)?"b":lv.includes(k)?"l":ea[k]?"e":dd[k]?"d":null;if(!ty)continue;
-  let e=d;if(ty=="b"||ty=="l")for(;;){const n=new Date(e);n.setDate(e.getDate()+1);if((ty=="b"?bz:lv).includes(ds(n)))e=n;else break}
-  out.push(f(d)+(e>d?"–"+f(e):"")+"　"+(ty=="b"?"🧳 出差"+(dd[k]?" "+dd[k]:""):ty=="l"?"🌴 休假"+(dd[k]?"・去"+dd[k]:""):ty=="e"?"⏰ "+ea[k]+" 提早下班":"📍 去"+dd[k]));i+=Math.round((e-d)/864e5)}
+ for(let i=0;i<=30&&out.length<6;i++){const d=new Date(t);d.setDate(t.getDate()+i);const k=ds(d),ty=bz.includes(k)?"b":lv.includes(k)?"l":ea[k]?"e":dd[k]?"d":null,pr=(p.part||{})[k],ps=pr?" "+pr.replace("-","–"):"";if(!ty)continue;
+  let e=d;if(!pr&&(ty=="b"||ty=="l"))for(;;){const n=new Date(e);n.setDate(e.getDate()+1);if((ty=="b"?bz:lv).includes(ds(n)))e=n;else break}
+  out.push(f(d)+(e>d?"–"+f(e):"")+"　"+(ty=="b"?"🧳 出差"+ps+(dd[k]?" "+dd[k]:""):ty=="l"?"🌴 休假"+ps+(dd[k]?"・去"+dd[k]:""):ty=="e"?"⏰ "+ea[k]+" 提早下班":"📍 去"+dd[k]));i+=Math.round((e-d)/864e5)}
  return out};
 function islSVG(d,st,roof){
  const tx=(d.tx||"").split("\n"),T=(x,y,t,c,fs)=>`<text x="${x}" y="${y}" font-size="${fs}" font-weight="800" fill="${c}" text-anchor="middle" font-family="sans-serif">${esc(t)}</text>`,
@@ -263,17 +265,18 @@ let VM=({"3d":"3d","2d":"flat",isle:"isle",flat:"flat"})[localStorage.getItem("v
 function village(L){
  const now=new Date(),t=new Date(now);t.setHours(0,0,0,0);const tm=new Date(t);tm.setDate(t.getDate()+1);const T=ds(t),M=ds(tm),cols=["#e8756b","#6aa7e0","#f2b84b","#7fc48a","#b08be0","#f4a261"];
  const nextPlan=p=>{const lv=p.leaves||[],bz=p.biz||[],dd=p.dest||{},ea=p.early||{},f=x=>(x.getMonth()+1)+"/"+x.getDate();
-  for(let i=2;i<=30;i++){const d=new Date(t);d.setDate(t.getDate()+i);const k=ds(d),b=bz.includes(k),l=lv.includes(k),er=!b&&!l&&ea[k];
-   if(b||l||dd[k]||er){const arr=b?bz:lv;let x=d;if(b||l)for(;;){const n=new Date(x);n.setDate(x.getDate()+1);if(arr.includes(ds(n)))x=n;else break}
-    return{r:f(d)+(x>d?"–"+f(x):""),w:b?"出差"+(dd[k]?" "+dd[k]:""):(l||dd[k])?(dd[k]?"去"+dd[k]:"休假"):er+" 提早下班",i,b,e:!!er}}}return null};
- const lot=(p,i)=>{const dd=p.dest||{},bz=p.biz||[],oT=isOff(p,t),oM=isOff(p,tm),late=now>=offAt(p,t),eve=!oT&&late&&!!oM;let st="work",txt="",lb="上班中",bk="",y;
-  if(bz.includes(T)){st="out";bk="bz";txt="出差"+(dd[T]?"\n"+dd[T]:"");lb="出差中"}
+  for(let i=2;i<=30;i++){const d=new Date(t);d.setDate(t.getDate()+i);const k=ds(d),b=bz.includes(k),l=lv.includes(k),er=!b&&!l&&ea[k],pr=(p.part||{})[k];
+   if(b||l||dd[k]||er){const arr=b?bz:lv;let x=d;if((b||l)&&!pr)for(;;){const n=new Date(x);n.setDate(x.getDate()+1);if(arr.includes(ds(n)))x=n;else break}
+    return{r:f(d)+(x>d?"–"+f(x):""),w:(b?"出差"+(dd[k]?" "+dd[k]:""):(l||dd[k])?(dd[k]?"去"+dd[k]:"休假"):er+" 提早下班")+(pr&&(b||l)?"\n"+pr.replace("-","–"):""),i,b,e:!!er}}}return null};
+ const lot=(p,i)=>{const dd=p.dest||{},bz=p.biz||[],lv=p.leaves||[],pt=(p.part||{})[T],mm=x=>{const q=x.split(":");return+q[0]*60+ +q[1]},[a1,a2]=pt?pt.split("-").map(mm):[0,0],nm=now.getHours()*60+now.getMinutes(),inR=!!pt&&nm>=a1&&nm<a2,bef=!!pt&&nm<a1,oT=isOff(p,t)||(lv.includes(T)&&inR),oM=isOff(p,tm),late=now>=offAt(p,t),eve=!oT&&late&&!!oM;let st="work",txt="",lb="上班中",bk="",y;
+  if(bz.includes(T)&&(!pt||inR)){st="out";bk="bz";txt="出差"+(dd[T]?"\n"+dd[T]:"");lb="出差中"}
+  else if(pt&&bef&&(bz.includes(T)||lv.includes(T))){const B=bz.includes(T);st="sign";bk=B?"bz":"";txt=pt.replace("-","–")+"\n"+(B?"出差":"半天休假");lb=pt.replace("-","–")+(B?" 出差":" 休假")}
   else if(oT&&dd[T]){st="out";txt="去"+dd[T];lb="外出中"}
   else if(oT||eve){st="sleep";lb=eve?"下班放假 💤":"在家睡覺 💤"}
   else if(!oT&&(p.early||{})[T]&&!late){st="sign";bk="er";txt=p.early[T]+"\n提早下班";lb=p.early[T]+" 提早下班"}
   else if(bz.includes(M)){st="sign";bk="bz";txt="明天出差"+(dd[M]?"\n"+dd[M]:"");lb="明天出差"}
   else if((oM&&oM!="週末")||dd[M]){st="sign";txt=dd[M]?"明天去"+dd[M]:oM=="休假"?"明天休假":"明天"+oM;lb="明天放假！"}
-  else{const n=nextPlan(p);if(n){st="sign";bk=n.b?"bz":n.e?"er":"";txt=n.r+"\n"+n.w+"\n還有"+n.i+"天";lb="預計 "+n.r+" "+n.w}else if(oM){st="sign";txt="明天週末";lb="明天放假！"}}
+  else{const n=nextPlan(p);if(n){st="sign";bk=n.b?"bz":n.e?"er":"";txt=n.r+"\n"+n.w+"\n還有"+n.i+"天";lb="預計 "+n.r+" "+n.w.replace("\n"," ")}else if(oM){st="sign";txt="明天週末";lb="明天放假！"}}
   if(st=="work"&&late)lb=(p.early&&p.early[T])?"提早下班 👋":"下班囉 👋";
   const A=avOf(p.avatar),FB=fOf(p.avatar);
   y=st=="sleep"?"":st=="out"?`<div class="pp walk">${FB}<div class="bag ${bk}">${esc(txt)}</div></div>`:st=="sign"?`<div class="pp bob">${FB}</div><div class="sgb ${bk}">${esc(txt)}</div>`:`<div class="pp bob">${FB}</div>`;
@@ -286,7 +289,7 @@ function render(){
  `<div id="setup" style="${my?'display:none':''}"><div class="row" style="margin-top:10px"><input id="nm" maxlength="12" placeholder="你的名字" value="${my?esc(my.name):''}"><button id="ok">確定</button></div>${people.length?`<div class="row" style="margin-top:8px"><small>📱 已在別台裝置註冊過？</small><select id="claim"><option value="">選你的名字，接續使用</option>${people.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></div>`:""}<div class="av">${AV.map(a=>`<div data-a="${a.id}" class="${a.id==pick?'on':''}">${a.f}${a.n}</div>`).join("")}</div></div>`;
  if($("#ed"))$("#ed").onclick=()=>$("#setup").style.display="block";
  document.querySelectorAll(".av div").forEach(e=>e.onclick=()=>{pick=e.dataset.a;document.querySelectorAll(".av div").forEach(x=>x.classList.toggle("on",x==e))});
- if($("#claim"))$("#claim").onchange=()=>{const q=people.find(x=>x.id==$("#claim").value);if(!q)return;my={...q,leaves:q.leaves||[],biz:q.biz||[],dest:q.dest||{},early:q.early||{}};pick=my.avatar;localStorage.setItem("islandMe",JSON.stringify(my));modeTxt=modeTxt.replace(/　⚠️.*$/,"");render()};
+ if($("#claim"))$("#claim").onchange=()=>{const q=people.find(x=>x.id==$("#claim").value);if(!q)return;my={...q,leaves:q.leaves||[],biz:q.biz||[],dest:q.dest||{},early:q.early||{},part:q.part||{}};pick=my.avatar;localStorage.setItem("islandMe",JSON.stringify(my));modeTxt=modeTxt.replace(/　⚠️.*$/,"");render()};
  $("#ok").onclick=()=>{const n=$("#nm").value.trim();if(!n)return alert("請輸入名字");
   my={...(my||{}),id:my?my.id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:n,avatar:pick,leaves:my?my.leaves||[]:[]};save();render()};
  const L=people.filter(p=>!my||p.id!=my.id);if(my)L.unshift(my);village(L);mount3d();
@@ -302,17 +305,19 @@ function render(){
  const td=ds(new Date());
  for(let d=1,n=new Date(y,m+1,0).getDate();d<=n;d++){const dt=new Date(y,m,d),k=ds(dt),w=dt.getDay(),mine=my&&(my.leaves||[]).includes(k),bz=my&&(my.biz||[]).includes(k),er=my&&!mine&&!bz&&(my.early||{})[k];
   const who=people.filter(p=>!(my&&p.id==my.id)).map(p=>{const l=(p.leaves||[]).includes(k),b=(p.biz||[]).includes(k),e=!l&&!b&&(p.early||{})[k];return l||b||e?`<span class="${b?'b':e?'e':l?'l':''}" title="${esc(p.name)}${b?'（出差）':e?'（'+e+' 提早下班）':''}">${avOf(p.avatar)}</span>`:""}).join("");
-  h+=`<div class="c ${w%6==0?'we':''} ${HOL[k]?'ho':''} ${mine?'me':''} ${bz?'bz':''} ${er?'er':''} ${k==td?'td':''} ${k==sel?'sel':''}" data-k="${k}"><b>${d}</b>${HOL[k]?`<i>${HOL[k]}</i>`:""}${mine||bz?`<i class="tag ${bz?'tb':'tl'}">${bz?'🧳 出差':'🌴 休假'}${my.dest&&my.dest[k]?'<br>→'+esc(my.dest[k]):''}</i>`:""}${er?`<i class="tag te">⏰ ${er}</i>`:""}<div class="dots">${mine||bz||er?`<span class="${bz?'b':er?'e':'l'}">${avOf(my.avatar)}</span>`:""}${who}</div></div>`}
+  h+=`<div class="c ${w%6==0?'we':''} ${HOL[k]?'ho':''} ${mine?'me':''} ${bz?'bz':''} ${(mine||bz)&&my.part&&my.part[k]?'half':''} ${er?'er':''} ${k==td?'td':''} ${k==sel?'sel':''}" data-k="${k}"><b>${d}</b>${HOL[k]?`<i>${HOL[k]}</i>`:""}${mine||bz?`<i class="tag ${bz?'tb':'tl'}">${bz?'🧳 出差':'🌴 休假'}${my.part&&my.part[k]?'<br>'+my.part[k].replace("-","–"):''}${my.dest&&my.dest[k]?'<br>→'+esc(my.dest[k]):''}</i>`:""}${er?`<i class="tag te">⏰ ${er}</i>`:""}<div class="dots">${mine||bz||er?`<span class="${bz?'b':er?'e':'l'}">${avOf(my.avatar)}</span>`:""}${who}</div></div>`}
  $("#cal").innerHTML=h;
  document.querySelectorAll(".c").forEach(e=>e.onclick=()=>{if(!my)return alert("請先在上方設定名字與角色");sel=sel==e.dataset.k?null:e.dataset.k;render()});
- const bar=$("#bar");if(sel&&my){const lv=(my.leaves||[]).includes(sel),bz=(my.biz||[]).includes(sel),er=!lv&&!bz&&(my.early||{})[sel],dd=(my.dest||{})[sel]||"",d=new Date(sel+"T00:00:00");
+ const bar=$("#bar");if(sel&&my){const lv=(my.leaves||[]).includes(sel),bz=(my.biz||[]).includes(sel),er=!lv&&!bz&&(my.early||{})[sel],dd=(my.dest||{})[sel]||"",pv=(my.part||{})[sel]||"",PRE=["08:30-12:00","13:00-18:00"],d=new Date(sel+"T00:00:00");
   bar.className="on";
-  bar.innerHTML=`<div class="row" style="justify-content:space-between"><b>${sel.slice(5)}（週${"日一二三四五六"[d.getDay()]}）</b><button id="cx" class="s">✕ 關閉</button></div><div class="row" style="margin-top:8px"><button id="tg" class="${lv?'s':''}">${lv?'取消休假':'🌴 設為休假'}</button><button id="tb" class="${bz?'s':''}" style="${bz?'':'background:#6aa7e0;box-shadow:0 3px 0 #3f7fba'}">${bz?'取消出差':'🧳 設為出差'}</button><button id="te" class="${er?'s':''}" style="${er?'':'background:#f2a948;box-shadow:0 3px 0 #c9852a'}">${er?'取消提早下班':'⏰ 設為提早下班'}</button></div>${er?`<div class="row" style="margin-top:8px"><small>提早下班時間</small><select id="er">${["17:30","17:00","16:30","16:00","15:00","14:00","13:00","12:00"].map(v=>`<option value="${v}" ${er==v?'selected':''}>${v} 下班</option>`).join("")}</select></div>`:""}${lv||bz?`<div class="row" style="margin-top:8px"><input id="ds" maxlength="8" placeholder="這天要去哪？（選填，例如：日本、台中）" value="${esc(dd)}"><button id="sv" class="s">儲存地點</button></div>`:""}`;
-  const init=()=>{my.leaves=my.leaves||[];my.biz=my.biz||[];my.early=my.early||{};my.dest=my.dest||{}},tog=(a,k)=>{const i=a.indexOf(k);i<0?a.push(k):a.splice(i,1);return i<0},rm=(a,k)=>{const j=a.indexOf(k);if(j>=0)a.splice(j,1)},cl=()=>{if(!my.leaves.includes(sel)&&!my.biz.includes(sel))delete my.dest[sel]};
+  bar.innerHTML=`<div class="row" style="justify-content:space-between"><b>${sel.slice(5)}（週${"日一二三四五六"[d.getDay()]}）</b><button id="cx" class="s">✕ 關閉</button></div><div class="row" style="margin-top:8px"><button id="tg" class="${lv?'s':''}">${lv?'取消休假':'🌴 設為休假'}</button><button id="tb" class="${bz?'s':''}" style="${bz?'':'background:#6aa7e0;box-shadow:0 3px 0 #3f7fba'}">${bz?'取消出差':'🧳 設為出差'}</button><button id="te" class="${er?'s':''}" style="${er?'':'background:#f2a948;box-shadow:0 3px 0 #c9852a'}">${er?'取消提早下班':'⏰ 設為提早下班'}</button></div>${er?`<div class="row" style="margin-top:8px"><small>提早下班時間</small><select id="er">${["17:30","17:00","16:30","16:00","15:00","14:00","13:00","12:00"].map(v=>`<option value="${v}" ${er==v?'selected':''}>${v} 下班</option>`).join("")}</select></div>`:""}${lv||bz?`<div class="row" style="margin-top:8px"><small>時段</small><select id="pt"><option value="" ${!pv?'selected':''}>全天</option><option value="08:30-12:00" ${pv==PRE[0]?'selected':''}>上午半天 08:30–12:00</option><option value="13:00-18:00" ${pv==PRE[1]?'selected':''}>下午半天 13:00–18:00</option><option value="x" ${pv&&!PRE.includes(pv)?'selected':''}>自訂時段…</option></select>${pv&&!PRE.includes(pv)?`<select id="ps">${TS.map(v=>`<option ${pv.split("-")[0]==v?'selected':''}>${v}</option>`).join("")}</select>～<select id="pe">${TS.map(v=>`<option ${pv.split("-")[1]==v?'selected':''}>${v}</option>`).join("")}</select>`:""}</div>`:""}${lv||bz?`<div class="row" style="margin-top:8px"><input id="ds" maxlength="8" placeholder="這天要去哪？（選填，例如：日本、台中）" value="${esc(dd)}"><button id="sv" class="s">儲存地點</button></div>`:""}`;
+  const init=()=>{my.leaves=my.leaves||[];my.biz=my.biz||[];my.early=my.early||{};my.dest=my.dest||{};my.part=my.part||{}},tog=(a,k)=>{const i=a.indexOf(k);i<0?a.push(k):a.splice(i,1);return i<0},rm=(a,k)=>{const j=a.indexOf(k);if(j>=0)a.splice(j,1)},cl=()=>{if(!my.leaves.includes(sel)&&!my.biz.includes(sel)){delete my.dest[sel];delete my.part[sel]}};
   $("#cx").onclick=()=>{sel=null;render()};
   $("#tg").onclick=()=>{init();if(tog(my.leaves,sel)){rm(my.biz,sel);delete my.early[sel]}cl();save();render()};
   $("#tb").onclick=()=>{init();if(tog(my.biz,sel)){rm(my.leaves,sel);delete my.early[sel]}cl();save();render()};
   $("#te").onclick=()=>{init();if(my.early[sel])delete my.early[sel];else{my.early[sel]="17:00";rm(my.leaves,sel);rm(my.biz,sel)}cl();save();render()};
+  if($("#pt"))$("#pt").onchange=()=>{init();const v=$("#pt").value;if(v=="")delete my.part[sel];else my.part[sel]=v=="x"?"13:00-17:00":v;save();render()};
+  if($("#ps"))$("#ps").onchange=$("#pe").onchange=()=>{init();const a=$("#ps").value;let b=$("#pe").value;if(a>=b)b=TS[Math.min(TS.length-1,TS.indexOf(a)+1)];my.part[sel]=a+"-"+b;save();render()};
   if($("#er"))$("#er").onchange=()=>{init();my.early[sel]=$("#er").value;save();render()};
   if($("#sv"))$("#sv").onclick=()=>{init();const v=$("#ds").value.trim();v?my.dest[sel]=v:delete my.dest[sel];save();render()}}else{bar.className="";bar.innerHTML=""}}
 $("#pv").onclick=()=>{cur.setMonth(cur.getMonth()-1);render()};$("#nx").onclick=()=>{cur.setMonth(cur.getMonth()+1);render()};
